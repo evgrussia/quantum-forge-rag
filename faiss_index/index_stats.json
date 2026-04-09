@@ -3,17 +3,17 @@
   "embedding_dim": 384,
   "embedding_backend": "fastembed (ONNX, CPU)",
   "knowledge_base_dir": "knowledge_base",
-  "num_documents": 35,
-  "num_chunks": 96,
+  "num_documents": 36,
+  "num_chunks": 98,
   "chunk_size_chars": 600,
   "chunk_overlap_chars": 80,
   "splitter": "RecursiveCharacterTextSplitter",
   "index_type": "FAISS (LangChain wrapper)",
   "index_dir": "faiss_index",
   "timings_seconds": {
-    "load_documents": 0.189,
+    "load_documents": 0.004,
     "split_documents": 0.001,
-    "embed_and_index": 5.869,
-    "total": 6.06
+    "embed_and_index": 6.803,
+    "total": 6.811
   }
 }

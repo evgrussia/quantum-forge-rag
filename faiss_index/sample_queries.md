@@ -1,7 +1,7 @@
 # Sample queries against the Aetherion Cycle FAISS index
 
 Model: BAAI/bge-small-en-v1.5 (384d, fastembed ONNX)  
-Chunks: 96  | chunk_size=600, overlap=80
+Chunks: 98  | chunk_size=600, overlap=80
 
 
 ## Q: Who destroyed the first Void Core and how?

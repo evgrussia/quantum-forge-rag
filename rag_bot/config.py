@@ -35,6 +35,10 @@ class Settings:
     llm_api_key: str | None = os.getenv("OPENAI_API_KEY")
     llm_temperature: float = float(os.getenv("RAG_LLM_TEMPERATURE", "0.2"))
 
+    # Defense layers (Task 5). Defaults are SAFE.
+    defense_sanitize_chunks: bool = os.getenv("RAG_DEFENSE_SANITIZE", "1") == "1"
+    defense_drop_high_risk: bool = os.getenv("RAG_DEFENSE_DROP_RISK", "1") == "1"
+
     @classmethod
     def from_env(cls) -> "Settings":
         return cls()

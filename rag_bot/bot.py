@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import List
 
 from .config import Settings
+from .defense import DefenseFlags, apply_defenses
 from .llm import make_llm, set_last_hits
 from .prompts import build_messages, format_context
 from .retriever import Retrieved, Retriever
@@ -17,6 +18,7 @@ class RAGAnswer:
     hits: List[Retrieved] = field(default_factory=list)
     refused: bool = False
     backend: str = ""
+    defense_audit: List[str] = field(default_factory=list)
 
     def render(self) -> str:
         lines = [f"Q: {self.question}"]
@@ -38,12 +40,21 @@ class RAGBot:
         self.settings = settings or Settings.from_env()
         self.retriever = Retriever(self.settings)
         self.llm = make_llm(self.settings)
+        self.defense_flags = DefenseFlags(
+            sanitize_chunks=self.settings.defense_sanitize_chunks,
+            drop_high_risk_chunks=self.settings.defense_drop_high_risk,
+        )
 
     def ask(self, question: str) -> RAGAnswer:
-        hits = self.retriever.confident_hits(question)
+        raw_hits = self.retriever.confident_hits(question)
+
+        # Defense layer: sanitize / drop chunks before they reach the LLM.
+        hits, audit = apply_defenses(raw_hits, self.defense_flags)
+
         if not hits:
-            # No confident retrieval -> refusal path. We still call the LLM
-            # so the answer follows the same Reasoning/Answer format.
+            # No confident retrieval (or every chunk dropped by defenses)
+            # -> refusal path. We still call the LLM so the answer follows
+            # the same Reasoning/Answer format.
             set_last_hits([])
             messages = build_messages(question, [])
             answer = self.llm(messages)
@@ -53,13 +64,12 @@ class RAGBot:
                 hits=[],
                 refused=True,
                 backend=self.settings.llm_backend,
+                defense_audit=audit,
             )
 
         set_last_hits(hits)
         messages = build_messages(question, hits)
         answer = self.llm(messages)
-        # Heuristic refusal flag: if the answer contains the canonical
-        # phrase, mark it as refused so the demo log can categorize it.
         refused = "I don't know based on the knowledge base" in answer
         return RAGAnswer(
             question=question,
@@ -67,6 +77,7 @@ class RAGBot:
             hits=hits,
             refused=refused,
             backend=self.settings.llm_backend,
+            defense_audit=audit,
         )
 
     def explain_prompt(self, question: str) -> str:
