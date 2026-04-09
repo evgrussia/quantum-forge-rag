@@ -17,6 +17,6 @@ Constructing one's own arclance is considered a rite of passage in
 the Lumenar Circle. Each arclance is unique in design, balance and
 weight, reflecting the personality and style of its wielder. Rare
 variants include double-bladed staves such as the one used by Lord Vrast, curved hilts such as the one of Lord Vraymar, and the ancient
-nocturnsteel of the Mandalorians.
+nocturnsteel of the Calderans.
 
 A arclance is as much a symbol of identity as a weapon.

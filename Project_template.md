@@ -293,7 +293,85 @@ python scripts/build_knowledge_base.py
 
 ## Задание 3. Создание векторного индекса базы знаний
 
-_(выполняется далее)_
+Полное описание индекса, включая лог сэмпл-запросов и инструкцию по воспроизводству — в `docs/task3_index_readme.md`. Ниже — сводка для ревью.
+
+### Эмбеддинг-модель
+
+| | |
+|---|---|
+| **Название** | `BAAI/bge-small-en-v1.5` |
+| **Репозиторий** | https://huggingface.co/BAAI/bge-small-en-v1.5 |
+| **Размер эмбеддинга** | 384 |
+| **Бэкенд** | `fastembed` (квантизованный ONNX, CPU-only, без PyTorch) |
+| **Язык** | английский — под синтетический корпус Aetherion Cycle |
+
+**Почему именно она.** Топ MTEB в классе small-моделей, ~133 MB, холодный старт секунды, ноль GPU. Для MVP и корпуса из 96 чанков это оптимальный баланс качества и простоты развёртывания. Для production-корпуса QuantumForge (~90 000 чанков, RU+EN) роадмапом закладывается `BAAI/bge-m3` — см. Задание 1.
+
+### База знаний
+
+- Источник: `knowledge_base/` — 35 Markdown-документов из Задания 2 (+ `_INDEX.md` исключается из индексации).
+- Домен: вымышленная вселенная **Aetherion Cycle**.
+- Объём: ~200–300 слов на документ, всего ~7 000 слов.
+
+### Чанкинг
+
+| | |
+|---|---|
+| Splitter | `RecursiveCharacterTextSplitter` (LangChain) |
+| `chunk_size` | 600 символов (~120 слов) |
+| `chunk_overlap` | 80 символов |
+| Сепараторы | `["\n\n", "\n", ". ", " ", ""]` |
+| **Всего чанков в индексе** | **96** |
+
+Средний чанк ≈ 120 слов — попадает в рекомендованные заданием 100–300 слов. Перекрытие 80 символов не даёт связным предложениям рваться между соседними чанками.
+
+### Метаданные чанка
+
+У каждого чанка хранятся: `source` (имя файла), `title` (заголовок из первой строки), `path` (относительный путь), `chunk_id` (`<source>::chunk_<i>`), `chunk_index`. Этого достаточно, чтобы в Задании 4 бот мог цитировать источник и ссылаться на конкретный фрагмент.
+
+### Индекс
+
+| | |
+|---|---|
+| Тип | `langchain_community.vectorstores.FAISS` поверх `faiss-cpu` (`IndexFlatL2`) |
+| Количество векторов | 96 |
+| Размерность | 384 |
+| Артефакты | `faiss_index/index.faiss` (~144 KB), `faiss_index/index.pkl` (~55 KB, docstore), `faiss_index/index_stats.json`, `faiss_index/sample_queries.md` |
+| Загрузка в боте | `FAISS.load_local("faiss_index", embeddings, allow_dangerous_deserialization=True)` |
+
+### Время генерации
+
+Измерено на CPU (Windows 11, Python 3.11) с уже прогретым кэшем модели:
+
+| Шаг | Время |
+|---|---:|
+| Загрузка 35 `.md`-документов | 0.19 с |
+| Разбиение на 96 чанков | ~0.001 с |
+| Инициализация модели + эмбеддинг 96 чанков + построение FAISS + сохранение | 5.87 с |
+| **Итого end-to-end** | **6.06 с** |
+
+Первый запуск отдельно занимает ~120 с — это разовая загрузка ONNX-весов с Hugging Face в локальный кэш fastembed. При повторных сборках модель поднимается из кэша.
+
+### Пример запроса к индексу
+
+`similarity_search_with_score("Who destroyed the first Void Core and how?", k=3)`:
+
+| # | score | source | chunk | фрагмент |
+|---|---:|---|---:|---|
+| 1 | 0.3822 | `19_death_star.md` | 1 | «…the Covenant operatives attacked the station using stolen plans and destroyed it with a single precise shot from an Harrier-V fighter piloted by Kael Drennik.» |
+| 2 | 0.4123 | `19_death_star.md` | 2 | «A second Void Core was later constructed in orbit above the forest moon of Myrrhin…» |
+| 3 | 0.4920 | `19_death_star.md` | 0 | «The Void Core was a moon-sized battle station built by the Vantian Dominion…» |
+
+Все три топ-чанка — строго из статьи про Void Core. Ретривер корректно сопоставил запрос с вымышленной сущностью, которой нет в обучающих данных LLM.
+
+Дополнительно проверено на ещё трёх запросах (про Synth Flux, культуру Calderan и изгнание Zhul на Ophel) — во всех случаях top-1 приходится на правильный документ. Полный лог: `faiss_index/sample_queries.md`.
+
+### Результат задания
+
+- ✅ Созданный индекс: `faiss_index/index.faiss` + `faiss_index/index.pkl`.
+- ✅ Код индексации: `scripts/build_index.py`.
+- ✅ Пример запроса с найденными чанками: `faiss_index/sample_queries.md` (+ таблица выше).
+- ✅ Описание (модель / база / число чанков / время): `docs/task3_index_readme.md` и этот раздел.
 
 ## Задание 4. Реализация RAG-бота с техниками промптинга
 

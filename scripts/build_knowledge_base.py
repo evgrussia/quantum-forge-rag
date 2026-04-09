@@ -119,7 +119,7 @@ def sanity_check(replace) -> None:
         "Star Destroyer", "Jedi", "Sith", "Force", "lightsaber",
         "Empire", "Imperial", "Rebel", "Republic", "stormtrooper",
         "stormtroopers", "clone trooper", "Wookiee", "Ewok", "Darth",
-        "Order 66", "Clone Wars", "Galactic",
+        "Order 66", "Clone Wars", "Galactic", "Mandalorian", "Mandalorians",
     ]
     leaks = []
     for bundle in (CHARACTER_DOCS, PLANET_TECH_DOCS, FACTION_EVENT_DOCS):
